@@ -94,17 +94,18 @@ jobs:
           cp /ucrt64/share/qt6/translations/qtbase_*.qm "$STAGE/translations/" 2>/dev/null || true
 
           cp /ucrt64/bin/interception.dll "$STAGE/"
-          cp /ucrt64/lib/qca-qt6/crypto/libqca-ossl.dll "$STAGE/crypto/"
+          find /ucrt64 -name '*qca-ossl*.dll' -exec cp '{}' "$STAGE/crypto/" ';'
 
           WDEPLOY=$(command -v windeployqt-qt6 || command -v windeployqt6 || true)
           if [ -n "$WDEPLOY" ]; then
             "$WDEPLOY" --no-translations --no-opengl-sw "$STAGE/veyon-master.exe" "$STAGE/veyon-configurator.exe" "$STAGE/veyon-service.exe" "$STAGE/veyon-cli.exe" "$STAGE/veyon-wcli.exe" "$STAGE/veyon-worker.exe" "$STAGE/veyon-server.exe" "$STAGE/veyon-core.dll" || true
           fi
 
-          cp /ucrt64/share/qt6/plugins/platforms/qwindows.dll "$STAGE/platforms/"
-          cp /ucrt64/share/qt6/plugins/imageformats/qjpeg.dll "$STAGE/imageformats/"
-          cp /ucrt64/share/qt6/plugins/styles/*.dll "$STAGE/styles/" 2>/dev/null || true
-          cp /ucrt64/share/qt6/plugins/tls/qopensslbackend.dll "$STAGE/tls/"
+          find /ucrt64 -path '*/platforms/qwindows.dll' -exec cp -n '{}' "$STAGE/platforms/" ';'
+          find /ucrt64 -path '*/imageformats/qjpeg.dll' -exec cp -n '{}' "$STAGE/imageformats/" ';'
+          find /ucrt64 -path '*/styles/*.dll' -exec cp -n '{}' "$STAGE/styles/" ';'
+          find /ucrt64 -path '*/tls/qopensslbackend.dll' -exec cp -n '{}' "$STAGE/tls/" ';'
+          ls -la "$STAGE/crypto" "$STAGE/platforms" "$STAGE/imageformats" "$STAGE/styles" "$STAGE/tls"
 
           for pass in 1 2; do
             for bin in "$STAGE"/*.exe "$STAGE"/*.dll "$STAGE"/plugins/*.dll "$STAGE"/crypto/*.dll "$STAGE"/platforms/*.dll "$STAGE"/imageformats/*.dll "$STAGE"/styles/*.dll "$STAGE"/tls/*.dll; do

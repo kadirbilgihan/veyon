@@ -119,12 +119,26 @@ jobs:
           cp COPYING "$STAGE/COPYING"
           cp COPYING "$STAGE/LICENSE.TXT"
           cp README.md "$STAGE/README.TXT"
-          cp -r nsis "$STAGE/nsis"
+          mkdir -p "$STAGE/nsis"
+          cp -r nsis/* "$STAGE/nsis/"
           cp build/nsis/veyon.nsi "$STAGE/veyon.nsi"
+          ls -la "$STAGE/nsis"
 
-          (cd "$STAGE" && makensis veyon.nsi)
-          cp "$STAGE"/Altinbas-Sinif-Kontrolu-win64-setup.exe "$ROOT/Altinbas-Sinif-Kontrolu-win64-setup.exe"
+          sed -i \
+            -e 's|nsis/|nsis\\|g' \
+            -e 's|plugins/\*\.dll|plugins\\*.dll|g' \
+            -e 's|translations/\*\.qm|translations\\*.qm|g' \
+            -e 's|crypto/\*\.dll|crypto\\*.dll|g' \
+            -e 's|imageformats/qjpeg\.dll|imageformats\\qjpeg.dll|g' \
+            -e 's|platforms/qwindows\.dll|platforms\\qwindows.dll|g' \
+            -e 's|styles/\*\.dll|styles\\*.dll|g' \
+            -e 's|tls/qopensslbackend\.dll|tls\\qopensslbackend.dll|g' \
+            -e 's|interception/\*|interception\\*|g' \
+            "$STAGE/veyon.nsi"
+
           (cd "$STAGE" && cmake -E tar cf "$ROOT/Altinbas-Sinif-Kontrolu-win64-portable.zip" --format=zip .)
+          (cd "$STAGE" && makensis -V3 veyon.nsi)
+          cp "$STAGE"/Altinbas-Sinif-Kontrolu-win64-setup.exe "$ROOT/Altinbas-Sinif-Kontrolu-win64-setup.exe"
           ls -lh "$ROOT"/Altinbas-Sinif-Kontrolu-win64-*
 
       - name: Upload Build Artifacts

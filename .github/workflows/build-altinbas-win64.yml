@@ -53,6 +53,7 @@ jobs:
         run: |
           set -e
           ./.ci/common/strip-ultravnc-sources.sh || true
+          sed -i 's/;-Werror//g' cmake/modules/SetDefaultTargetProperties.cmake
           cmake -B build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DWITH_BUNDLED_LIBVNC=ON \

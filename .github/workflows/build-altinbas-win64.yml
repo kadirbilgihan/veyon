@@ -54,6 +54,9 @@ jobs:
           set -e
           ./.ci/common/strip-ultravnc-sources.sh || true
           sed -i 's/;-Werror//g' cmake/modules/SetDefaultTargetProperties.cmake
+          for f in plugins/platform/windows/WindowsUserFunctions.cpp plugins/platform/windows/WindowsSessionFunctions.cpp plugins/platform/windows/WtsSessionManager.cpp; do
+            sed -i '1i #include <windows.h>' "$f"
+          done
           cmake -B build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DWITH_BUNDLED_LIBVNC=ON \
@@ -61,7 +64,7 @@ jobs:
             -DWITH_TESTS=OFF \
             -DWITH_TRANSLATIONS=OFF \
             -DWITH_PCH=OFF \
-            -DWITH_UNITY_BUILD=OFF \
+            -DWITH_UNITY_BUILD=ON \
             -DQT_TRANSLATIONS_DIR=/ucrt64/share/qt6/translations
           cmake --build build -j $(nproc)
 

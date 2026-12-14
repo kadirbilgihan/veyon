@@ -54,6 +54,7 @@ jobs:
           set -e
           ./.ci/common/strip-ultravnc-sources.sh || true
           sed -i 's/;-Werror//g' cmake/modules/SetDefaultTargetProperties.cmake
+          sed -i 's/CMAKE_SYSTEM_PROCESSOR STREQUAL "x86_64"/CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64"/' CMakeLists.txt
           sed -i '1i #include <windows.h>' plugins/platform/windows/WindowsUserFunctions.cpp
           sed -i '1i #include <windows.h>' plugins/platform/windows/WindowsSessionFunctions.cpp
           sed -i '1i #include <winsock2.h>\n#include <windows.h>' plugins/platform/windows/WtsSessionManager.cpp

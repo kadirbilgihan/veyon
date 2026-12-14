@@ -1,0 +1,115 @@
+name: Build Altinbas Sinif Kontrolu (Win64)
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-win64:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - name: Checkout source & submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Setup MSYS2 MINGW64 toolchain
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-cmake
+            mingw-w64-x86_64-ninja
+            mingw-w64-x86_64-pkgconf
+            mingw-w64-x86_64-qt6-base
+            mingw-w64-x86_64-qt6-5compat
+            mingw-w64-x86_64-qt6-tools
+            mingw-w64-x86_64-qt6-translations
+            mingw-w64-x86_64-qca-qt6
+            mingw-w64-x86_64-openssl
+            mingw-w64-x86_64-lzo2
+            mingw-w64-x86_64-libjpeg-turbo
+            mingw-w64-x86_64-libpng
+            mingw-w64-x86_64-zlib
+            mingw-w64-x86_64-cyrus-sasl
+            mingw-w64-x86_64-openldap
+            mingw-w64-x86_64-nsis
+
+      - name: Build Interception DLL & import library
+        run: |
+          set -e
+          curl -fsSL https://raw.githubusercontent.com/oblitum/Interception/master/library/interception.h -o /mingw64/include/interception.h
+          curl -fsSL https://raw.githubusercontent.com/oblitum/Interception/master/library/interception.c -o /tmp/interception.c
+          gcc -shared -O2 /tmp/interception.c -o /mingw64/bin/interception.dll -Wl,--out-implib,/mingw64/lib/libinterception.dll.a
+
+      - name: Configure & Build Veyon (Altinbas)
+        run: |
+          set -e
+          ./.ci/common/strip-ultravnc-sources.sh || true
+          cmake -B build -G Ninja             -DCMAKE_BUILD_TYPE=Release             -DWITH_BUNDLED_LIBVNC=ON             -DWITH_WEBAPI=OFF             -DWITH_TESTS=OFF             -DWITH_TRANSLATIONS=ON             -DWITH_PCH=OFF             -DWITH_UNITY_BUILD=OFF             -DQT_TRANSLATIONS_DIR=/mingw64/share/qt6/translations
+          cmake --build build -j $(nproc)
+
+      - name: Stage binaries, DLLs, and build NSIS installer
+        run: |
+          set -e
+          STAGE="$PWD/build/staging"
+          rm -rf "$STAGE"
+          mkdir -p "$STAGE/plugins" "$STAGE/translations" "$STAGE/interception" "$STAGE/crypto" "$STAGE/imageformats" "$STAGE/platforms" "$STAGE/styles" "$STAGE/tls"
+
+          cp 3rdparty/interception/* "$STAGE/interception/"
+          cp 3rdparty/ddengine/ddengine64.dll "$STAGE/"
+          cp build/core/veyon-core.dll "$STAGE/"
+          find build -mindepth 2 -maxdepth 3 -name 'veyon-*.exe' -exec cp '{}' "$STAGE/" ';'
+          find build/plugins -name '*.dll' -exec cp '{}' "$STAGE/plugins/" ';'
+          mv "$STAGE"/plugins/lib*.dll "$STAGE/" 2>/dev/null || true
+          mv "$STAGE"/plugins/vnchooks.dll "$STAGE/" 2>/dev/null || true
+          cp build/translations/*.qm "$STAGE/translations/" 2>/dev/null || true
+          cp /mingw64/share/qt6/translations/qtbase_*.qm "$STAGE/translations/" 2>/dev/null || true
+
+          cp /mingw64/bin/interception.dll "$STAGE/"
+          cp /mingw64/lib/qca-qt6/crypto/libqca-ossl.dll "$STAGE/crypto/"
+
+          windeployqt-qt6 --no-translations --no-opengl-sw "$STAGE/veyon-master.exe" "$STAGE/veyon-configurator.exe" "$STAGE/veyon-service.exe" "$STAGE/veyon-cli.exe" "$STAGE/veyon-wcli.exe" "$STAGE/veyon-worker.exe" "$STAGE/veyon-server.exe" "$STAGE/veyon-core.dll"
+
+          # Copy all transitive MINGW64 DLL dependencies
+          for bin in "$STAGE"/*.exe "$STAGE"/*.dll "$STAGE"/plugins/*.dll "$STAGE"/crypto/*.dll "$STAGE"/platforms/*.dll "$STAGE"/tls/*.dll; do
+            [ -f "$bin" ] || continue
+            ldd "$bin" | awk '/\/mingw64\/bin\//{print $3}' | while read -r dep; do
+              [ -f "$dep" ] && cp -n "$dep" "$STAGE/" || true
+            done
+          done
+
+          cp COPYING "$STAGE/COPYING"
+          cp COPYING "$STAGE/LICENSE.TXT"
+          cp README.md "$STAGE/README.TXT"
+          cp -r nsis "$STAGE/nsis"
+          cp build/nsis/veyon.nsi "$STAGE/veyon.nsi"
+
+          (cd "$STAGE" && makensis veyon.nsi)
+          cp "$STAGE"/Altinbas-Sinif-Kontrolu-win64-setup.exe "$PWD/Altinbas-Sinif-Kontrolu-win64-setup.exe"
+          (cd "$STAGE" && cmake -E tar cf "$PWD/../../Altinbas-Sinif-Kontrolu-win64-portable.zip" --format=zip .)
+          ls -lh "$PWD"/Altinbas-Sinif-Kontrolu-win64-*
+
+      - name: Upload Build Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: altinbas-sinif-kontrolu-win64
+          path: |
+            Altinbas-Sinif-Kontrolu-win64-setup.exe
+            Altinbas-Sinif-Kontrolu-win64-portable.zip
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: altinbas-v1
+          name: Altinbas Sinif Kontrolu v1 (Veyon 4.11.7)
+          files: |
+            Altinbas-Sinif-Kontrolu-win64-setup.exe
+            Altinbas-Sinif-Kontrolu-win64-portable.zip

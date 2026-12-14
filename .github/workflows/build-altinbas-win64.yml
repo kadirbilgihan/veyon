@@ -59,7 +59,7 @@ jobs:
             -DWITH_BUNDLED_LIBVNC=ON \
             -DWITH_WEBAPI=OFF \
             -DWITH_TESTS=OFF \
-            -DWITH_TRANSLATIONS=ON \
+            -DWITH_TRANSLATIONS=OFF \
             -DWITH_PCH=OFF \
             -DWITH_UNITY_BUILD=OFF \
             -DQT_TRANSLATIONS_DIR=/ucrt64/share/qt6/translations
@@ -80,7 +80,12 @@ jobs:
           find build/plugins -name '*.dll' -exec cp '{}' "$STAGE/plugins/" ';'
           mv "$STAGE"/plugins/lib*.dll "$STAGE/" 2>/dev/null || true
           mv "$STAGE"/plugins/vnchooks.dll "$STAGE/" 2>/dev/null || true
-          cp build/translations/*.qm "$STAGE/translations/" 2>/dev/null || true
+          LREL=$(command -v lrelease-qt6 || command -v lrelease || echo /ucrt64/bin/lrelease-qt6)
+          for ts in translations/*.ts; do
+            [ -f "$ts" ] || continue
+            "$LREL" "$ts" -qm "$STAGE/translations/$(basename "$ts" .ts).qm" || true
+          done
+          ls -lh "$STAGE/translations/veyon_tr.qm"
           cp /ucrt64/share/qt6/translations/qtbase_*.qm "$STAGE/translations/" 2>/dev/null || true
 
           cp /ucrt64/bin/interception.dll "$STAGE/"
